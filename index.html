@@ -1,0 +1,955 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HyperOn</title>
+<style>
+:root{
+  --paper:#f1eee5;
+  --card:#fbfaf4;
+  --ink:#211f1a;
+  --muted:#7c7566;
+  --rule:#d7d0c0;
+  --rule-soft:#e6e0d2;
+  --accent:#544a3d;
+  --pos:#9c5a38;      /* signed heat: positive  */
+  --neg:#4c5a6b;      /* signed heat: negative  */
+  --ok:#3f6b4a;
+  --err:#8f3a34;
+  /* Computer Modern / Latin Modern first (LaTeX look), graceful fallback */
+  --mono:"Latin Modern Mono","CMU Typewriter Text","SFMono-Regular",ui-monospace,"Consolas",monospace;
+  --serif:"Latin Modern Roman","CMU Serif","Latin Modern Roman 10",Cambria,"Palatino Linotype",Georgia,"Times New Roman",serif;
+  --math:"Latin Modern Roman","CMU Serif",Cambria,Georgia,serif;
+}
+*{box-sizing:border-box;}
+html,body{margin:0;}
+body{
+  background:var(--paper);
+  color:var(--ink);
+  font-family:var(--serif);
+  font-size:17px;
+  line-height:1.5;
+  text-rendering:optimizeLegibility;
+  -webkit-font-smoothing:antialiased;
+}
+/* inline math: italic variables, upright operators */
+.math{font-family:var(--math);}
+var,.v{font-family:var(--math);font-style:italic;}
+.op{font-style:normal;padding:0 .12em;}
+.wrap{max-width:1120px;margin:0 auto;padding:34px 26px 70px;}
+
+/* ---- masthead ---- */
+header.mast{border-bottom:2px solid var(--ink);padding-bottom:14px;margin-bottom:22px;}
+.kicker{font-family:var(--serif);font-style:italic;font-size:14px;letter-spacing:.04em;
+  color:var(--muted);margin-bottom:6px;}
+h1{font-weight:400;font-size:40px;letter-spacing:.02em;margin:0 0 2px;font-family:var(--serif);}
+.tagline{font-family:var(--serif);font-style:italic;font-size:17px;color:var(--accent);margin:0 0 10px;}
+.formula{font-family:var(--math);font-size:18px;color:var(--ink);
+  background:var(--card);border:1px solid var(--rule);border-radius:2px;
+  display:inline-block;padding:8px 14px;margin-top:6px;letter-spacing:.01em;}
+.formula .v{font-style:italic;} .formula .op{font-style:normal;color:var(--accent);}
+.formula sup{font-size:.72em;}
+
+/* ---- panels ---- */
+.panel{background:var(--card);border:1px solid var(--rule);border-radius:3px;padding:16px 17px;}
+.panel + .panel{margin-top:16px;}
+.legendlabel,.seclabel{font-family:var(--serif);font-style:italic;font-size:13.5px;letter-spacing:.02em;
+  color:var(--muted);}
+h2.step{font-family:var(--serif);font-size:18px;font-variant:small-caps;letter-spacing:.04em;
+  color:var(--accent);margin:0 0 12px;padding-bottom:7px;border-bottom:1px solid var(--rule-soft);
+  display:flex;align-items:baseline;gap:10px;}
+h2.step .n{display:inline-flex;align-items:center;justify-content:center;width:21px;height:21px;
+  border:1px solid var(--accent);border-radius:50%;font-size:12px;line-height:1;flex:none;font-variant:normal;}
+
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px;}
+@media(max-width:860px){.grid2{grid-template-columns:1fr;}}
+
+.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;}
+label.fld{font-size:14.5px;color:var(--ink);}
+select,input[type=number]{font-family:var(--mono);font-size:13px;color:var(--ink);
+  background:#fff;border:1px solid var(--rule);border-radius:2px;padding:4px 7px;}
+select{cursor:pointer;}
+select:focus,input:focus,textarea:focus{outline:2px solid var(--accent);outline-offset:0;}
+
+/* projector cards */
+.pcard h3{font-family:var(--serif);font-size:19px;margin:0 0 8px;font-style:italic;}
+.modes{display:flex;gap:16px;font-family:var(--mono);font-size:12px;margin-bottom:8px;color:var(--muted);}
+.modes label{cursor:pointer;color:var(--ink);}
+.hint{font-size:12.5px;color:var(--muted);margin:2px 0 7px;min-height:2.6em;}
+textarea{width:100%;height:96px;resize:vertical;font-family:var(--mono);font-size:13.5px;
+  line-height:1.5;color:var(--ink);background:#fff;border:1px solid var(--rule);border-radius:2px;
+  padding:8px 9px;white-space:pre;overflow:auto;}
+.status{font-family:var(--mono);font-size:12px;margin-top:6px;min-height:1.3em;}
+.status.ok{color:var(--ok);} .status.err{color:var(--err);} .status.mut{color:var(--muted);}
+.ptools{display:flex;align-items:center;gap:8px;margin-top:9px;}
+button{font-family:var(--mono);font-size:12px;color:var(--ink);background:#fff;
+  border:1px solid var(--rule);border-radius:2px;padding:5px 11px;cursor:pointer;letter-spacing:.03em;}
+button:hover{background:#f3efe4;border-color:var(--accent);}
+.ptools .rk{margin-left:auto;color:var(--muted);font-family:var(--mono);font-size:12px;}
+.ptools input[type=number]{width:48px;}
+
+button.go{width:100%;margin-top:16px;padding:11px;font-size:14px;letter-spacing:.14em;
+  text-transform:uppercase;background:var(--ink);color:var(--paper);border-color:var(--ink);}
+button.go:hover{background:#000;}
+
+/* quick notation */
+aside.cheat{margin-top:14px;}
+aside.cheat table{border-collapse:collapse;width:100%;font-size:12.5px;}
+aside.cheat td{padding:3px 8px 3px 0;vertical-align:top;border-bottom:1px solid var(--rule-soft);}
+aside.cheat td.k{font-family:var(--mono);color:var(--accent);white-space:nowrap;}
+aside.cheat td.d{color:var(--muted);}
+
+/* results */
+.report{font-family:var(--mono);font-size:12.5px;line-height:1.62;white-space:pre-wrap;}
+.report .h{color:var(--accent);font-weight:700;letter-spacing:.04em;}
+.report .ok{color:var(--ok);} .report .warn{color:#8a5a1e;} .report .mut{color:var(--muted);}
+.report .big{font-size:14px;}
+
+ul.elems{list-style:none;margin:0;padding:0;max-height:230px;overflow:auto;
+  border:1px solid var(--rule-soft);border-radius:2px;}
+ul.elems li{font-family:var(--mono);font-size:12.5px;padding:6px 10px;cursor:pointer;
+  border-bottom:1px solid var(--rule-soft);display:flex;gap:10px;}
+ul.elems li:last-child{border-bottom:none;}
+ul.elems li:hover{background:#f3efe4;}
+ul.elems li.sel{background:#ece5d5;}
+ul.elems li .rk{color:var(--accent);font-weight:700;}
+ul.elems li .ds{color:var(--muted);}
+
+.maps{display:flex;gap:18px;justify-content:center;flex-wrap:wrap;margin-top:4px;}
+.mapbox{text-align:center;}
+.mapbox .cap{font-family:var(--mono);font-size:11px;letter-spacing:.16em;text-transform:uppercase;
+  color:var(--muted);margin-bottom:6px;}
+canvas.heat{border:1px solid var(--rule);background:#fff;display:block;}
+.maptools{display:flex;align-items:center;gap:14px;margin-top:12px;flex-wrap:wrap;}
+.maptools label{font-family:var(--mono);font-size:12px;color:var(--muted);cursor:pointer;}
+.legendbar{display:flex;align-items:center;gap:8px;font-family:var(--mono);font-size:11px;color:var(--muted);}
+.selinfo{font-family:var(--mono);font-size:12px;color:var(--muted);margin-top:8px;text-align:center;min-height:1.3em;}
+canvas.heat{cursor:crosshair;}
+#tip{position:fixed;z-index:60;display:none;pointer-events:none;
+  background:#2a2620;color:#f4f1e9;font-family:var(--math);font-size:15px;
+  padding:5px 10px;border-radius:3px;box-shadow:0 3px 10px rgba(40,34,24,.32);}
+#tip .ij{font-family:var(--mono);font-size:11px;color:#c9bfa8;margin-right:7px;}
+
+/* prose / explanatory section */
+.prose{margin-top:16px;}
+.prose h2{font-family:var(--serif);font-size:23px;font-weight:400;margin:0 0 10px;}
+.prose h3{font-family:var(--serif);font-variant:small-caps;letter-spacing:.03em;font-size:16.5px;
+  color:var(--accent);margin:20px 0 5px;}
+.prose p{margin:0 0 11px;max-width:66ch;font-size:16.5px;line-height:1.55;}
+.prose .lead{font-size:18.5px;font-style:italic;color:var(--accent);max-width:66ch;margin-bottom:14px;}
+.prose .m{font-family:var(--math);font-style:italic;}
+.prose .cols{display:grid;grid-template-columns:1fr 1fr;gap:26px;}
+@media(max-width:760px){.prose .cols{grid-template-columns:1fr;gap:0;}}
+
+footer{margin-top:34px;border-top:1px solid var(--rule);padding-top:14px;
+  font-family:var(--mono);font-size:11px;color:var(--muted);letter-spacing:.04em;}
+.two{display:grid;grid-template-columns:0.92fr 1.08fr;gap:16px;align-items:start;}
+@media(max-width:860px){.two{grid-template-columns:1fr;}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="mast">
+    <div class="kicker">Quantum Hyperstructures — an interactive note</div>
+    <h1 class="math">HyperOn</h1>
+    <div class="tagline">A multivalued composition law for incompatible quantum propositions</div>
+    <div class="formula">
+      <span class="v">P</span><span class="op">∘</span><span class="v">Q</span>
+      = { <span class="v">R</span> : Im&thinsp;<span class="v">R</span> ⊆ Im&thinsp;<span class="v">P</span> + Im&thinsp;<span class="v">Q</span>,&nbsp;
+      [<span class="v">R</span>,<span class="v">P</span>] = [<span class="v">R</span>,<span class="v">Q</span>] = 0 }
+      &nbsp;on the projectors of&nbsp; ℂ<sup class="v">N</sup>
+    </div>
+  </header>
+
+  <div class="two">
+    <!-- ------- input column ------- -->
+    <div>
+      <div class="panel">
+        <h2 class="step"><span class="n">1</span> Dimension &amp; example</h2>
+        <div class="row">
+          <label class="fld">N =
+            <select id="dim"></select>
+          </label>
+          <label class="fld" style="flex:1;min-width:180px;">preset
+            <select id="preset" style="width:100%;"></select>
+          </label>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h2 class="step"><span class="n">2</span> Define P and Q</h2>
+        <div class="grid2" id="pqhost"></div>
+        <button class="go" id="compute">Compute&nbsp; P ∘ Q</button>
+      </div>
+
+      <aside class="panel cheat">
+        <div class="seclabel" style="margin-bottom:8px;">Quick notation</div>
+        <table>
+          <tr><td class="k">e1, e2 …</td><td class="d">standard basis of ℂ<sup>N</sup></td></tr>
+          <tr><td class="k">|0&gt; |1&gt; |+&gt; |−&gt; |i&gt;</td><td class="d">single qubit (N = 2)</td></tr>
+          <tr><td class="k">|01&gt;, |000&gt;+|111&gt;</td><td class="d">computational basis (N = 2<sup>n</sup>)</td></tr>
+          <tr><td class="k">|Phi+&gt; |Psi−&gt; …</td><td class="d">Bell states (N = 4)</td></tr>
+          <tr><td class="k">e1+e2, (|0&gt;−|1&gt;)/sqrt(2)</td><td class="d">combine with + − * /</td></tr>
+          <tr><td class="k">1, −1, 0.5, 1/sqrt(2), 1j</td><td class="d">or list components</td></tr>
+        </table>
+      </aside>
+    </div>
+
+    <!-- ------- results column ------- -->
+    <div>
+      <div class="panel">
+        <h2 class="step"><span class="n">3</span> Structure of P ∘ Q</h2>
+        <div class="report" id="report"><span class="mut">Load a preset or define P and Q, then compute.</span></div>
+      </div>
+
+      <div class="panel">
+        <h2 class="step"><span class="n">4</span> Elements of P ∘ Q</h2>
+        <ul class="elems" id="elems"></ul>
+      </div>
+
+      <div class="panel">
+        <div class="seclabel" style="margin-bottom:10px;">Matrices</div>
+        <div class="maps">
+          <div class="mapbox"><div class="cap">P</div><canvas class="heat" id="mapP"></canvas></div>
+          <div class="mapbox"><div class="cap">Q</div><canvas class="heat" id="mapQ"></canvas></div>
+          <div class="mapbox"><div class="cap">selected R</div><canvas class="heat" id="mapR"></canvas></div>
+        </div>
+        <div class="selinfo" id="selinfo">Click an element to view it</div>
+        <div class="maptools">
+          <label><input type="checkbox" id="magtog"> show |entry| instead of signed real part</label>
+          <span class="legendbar" id="legend"></span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <section class="panel prose">
+    <h2>What this is about</h2>
+    <p class="lead">Quantum propositions do not combine like classical ones.
+    HyperOn makes that difference tangible: it composes two sharp yes/no
+    questions and returns not one answer but the whole family of questions
+    that remain jointly meaningful.</p>
+
+    <div class="cols">
+      <div>
+        <h3>Projectors are yes/no experiments</h3>
+        <p>An orthogonal projector <span class="m">P</span> on a Hilbert
+        space is the mathematical counterpart of a sharp
+        <em>yes/no experiment</em>. It is the observable with spectrum
+        <span class="m">{0,1}</span> whose two eigenspaces are the states
+        that answer &ldquo;no&rdquo; and &ldquo;yes&rdquo; with certainty;
+        its range <span class="m">Im&thinsp;P</span> is the proposition
+        &ldquo;the system passes the test&rdquo;.</p>
+
+        <h3>Why start from projectors</h3>
+        <p>Projectors, not states, are the primitive objects of quantum
+        logic: they are the elementary propositions a laboratory can
+        actually decide, and the whole probabilistic content of the theory
+        follows from the Born rule applied to them. Two propositions can be
+        tested <em>together</em> precisely when their projectors commute,
+        <span class="m">[P,Q]=0</span>, so the algebra of projectors already
+        records which questions are jointly answerable and which are
+        irreducibly <em>incompatible</em>. Since the work of Birkhoff and
+        von&nbsp;Neumann this algebra is known to be not a Boolean algebra
+        but an <em>orthomodular lattice</em>; under Piron&rsquo;s
+        operational axioms it is essentially the only structure a reasonable
+        quantum propositional system can produce.</p>
+      </div>
+
+      <div>
+        <h3>The obstruction, and the idea</h3>
+        <p>Standard quantum logic composes two propositions by a single,
+        deterministic join <span class="m">P∨Q</span>. For incompatible
+        <span class="m">P</span> and <span class="m">Q</span> this loses the
+        intuitive meaning of &ldquo;<span class="m">P</span> or
+        <span class="m">Q</span>&rdquo;: it records nothing of the
+        <em>multiplicity of outcomes</em> that non-commutativity entails.
+        The remedy is to make composition <em>multivalued</em>. This is the
+        idea of a <em>hyperoperation</em>, which assigns to a pair of
+        elements not one result but a whole non-empty set.</p>
+
+        <h3>The hyperoperation</h3>
+        <p>Given two projectors, <span class="m">P∘Q</span> is the set of
+        all projectors <span class="m">R</span> that (i)&nbsp;fit inside the
+        subspace generated by <span class="m">P</span> and
+        <span class="m">Q</span>, and (ii)&nbsp;are compatible with both.
+        When <span class="m">P</span> and <span class="m">Q</span> commute
+        this is the family of outcomes below their join that can be measured
+        alongside each factor; when they do not, the set collapses away from
+        its factors, reflecting the indeterminacy of incompatible
+        measurement. The size of <span class="m">P∘Q</span> is a measure of
+        how compatible the two propositions are.</p>
+
+        <h3>What this page computes</h3>
+        <p>The tool decomposes <span class="m">ℂ<sup>N</sup></span> into the
+        joint eigenspaces of <span class="m">P</span> and
+        <span class="m">Q</span> plus, by Halmos&rsquo; two-projections
+        theorem, the two-dimensional &ldquo;incompatible&rdquo; blocks, and
+        from these enumerates the extreme (block-constant) members of
+        <span class="m">P∘Q</span>, flagging where a genuine continuum of
+        outcomes remains.</p>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    HyperOn · an interactive note on quantum hyperstructures · self-contained, no dependencies
+  </footer>
+</div>
+
+<script>
+"use strict";
+/* ==================================================================
+   complex linear algebra  (numpy-free)
+   complex number: {re, im};  matrix: array of rows of complex
+   ================================================================== */
+const cx=(re,im=0)=>({re,im});
+const cadd=(a,b)=>({re:a.re+b.re,im:a.im+b.im});
+const csub=(a,b)=>({re:a.re-b.re,im:a.im-b.im});
+const cmul=(a,b)=>({re:a.re*b.re-a.im*b.im,im:a.re*b.im+a.im*b.re});
+const cdiv=(a,b)=>{const d=b.re*b.re+b.im*b.im;return {re:(a.re*b.re+a.im*b.im)/d,im:(a.im*b.re-a.re*b.im)/d};};
+const cconj=a=>({re:a.re,im:-a.im});
+const cscale=(a,s)=>({re:a.re*s,im:a.im*s});
+const cabs2=a=>a.re*a.re+a.im*a.im;
+const cabs=a=>Math.hypot(a.re,a.im);
+
+function zeros(n,m=n){return Array.from({length:n},()=>Array.from({length:m},()=>cx(0)));}
+function ident(n){const A=zeros(n);for(let i=0;i<n;i++)A[i][i]=cx(1);return A;}
+function mAdd(A,B){return A.map((r,i)=>r.map((v,j)=>cadd(v,B[i][j])));}
+function mSub(A,B){return A.map((r,i)=>r.map((v,j)=>csub(v,B[i][j])));}
+function mMul(A,B){const n=A.length,m=B[0].length,k=B.length;const C=zeros(n,m);
+  for(let i=0;i<n;i++)for(let j=0;j<m;j++){let s=cx(0);for(let t=0;t<k;t++)s=cadd(s,cmul(A[i][t],B[t][j]));C[i][j]=s;}return C;}
+function conjT(A){const n=A.length,m=A[0].length;const B=zeros(m,n);
+  for(let i=0;i<n;i++)for(let j=0;j<m;j++)B[j][i]=cconj(A[i][j]);return B;}
+function frob(A){let s=0;for(const r of A)for(const v of r)s+=cabs2(v);return Math.sqrt(s);}
+function traceRe(A){let s=0;for(let i=0;i<A.length;i++)s+=A[i][i].re;return s;}
+const rankOf=A=>Math.round(traceRe(A));
+
+/* vectors (arrays of complex) */
+function vInner(a,b){let s=cx(0);for(let i=0;i<a.length;i++)s=cadd(s,cmul(cconj(a[i]),b[i]));return s;}
+function vNorm(a){return Math.sqrt(a.reduce((s,z)=>s+cabs2(z),0));}
+function vScale(a,s){return a.map(z=>cscale(z,s));}
+function vSub(a,b){return a.map((z,i)=>csub(z,b[i]));}
+function outer(u){const n=u.length;const A=zeros(n);
+  for(let i=0;i<n;i++)for(let j=0;j<n;j++)A[i][j]=cmul(u[i],cconj(u[j]));return A;}
+
+/* modified Gram-Schmidt -> orthonormal basis (drops near-zero) */
+function gramSchmidt(vectors,tol=1e-9){
+  const basis=[];
+  for(let v of vectors){
+    v=v.slice();
+    for(const b of basis){const c=vInner(b,v);v=vSub(v,b.map(z=>cmul(c,z)));}
+    const nrm=vNorm(v);
+    if(nrm>tol) basis.push(vScale(v,1/nrm));
+  }
+  return basis;
+}
+function projectorFromVectors(vectors,N){
+  const basis=gramSchmidt(vectors);
+  let P=zeros(N);
+  for(const u of basis) P=mAdd(P,outer(u));
+  return P;
+}
+const projectorFromOrtho=basis=>{const N=basis.length?basis[0].length:0;let P=zeros(N);
+  for(const u of basis)P=mAdd(P,outer(u));return P;};
+function colsOf(A){return A[0].map((_,j)=>A.map(r=>r[j]));}   // columns as vectors
+
+/* ==================================================================
+   Hermitian eigendecomposition:  embed C^N Hermitian into R^{2N}
+   symmetric, real Jacobi, then rebuild complex eigenvectors.
+   Returns { values:[...N], vectors:[[complex]...N] } (columns, orthonormal).
+   ================================================================== */
+function jacobiRealSym(Ain){
+  const n=Ain.length;
+  const a=Ain.map(r=>r.slice());
+  const V=Array.from({length:n},(_,i)=>Array.from({length:n},(_,j)=>i===j?1:0));
+  for(let sweep=0;sweep<200;sweep++){
+    let off=0;for(let p=0;p<n;p++)for(let q=p+1;q<n;q++)off+=a[p][q]*a[p][q];
+    if(off<1e-24)break;
+    for(let p=0;p<n;p++)for(let q=p+1;q<n;q++){
+      if(Math.abs(a[p][q])<1e-18)continue;
+      const app=a[p][p],aqq=a[q][q],apq=a[p][q];
+      const phi=0.5*Math.atan2(2*apq,app-aqq);
+      const c=Math.cos(phi),s=Math.sin(phi);
+      for(let i=0;i<n;i++){const aip=a[i][p],aiq=a[i][q];a[i][p]=c*aip+s*aiq;a[i][q]=-s*aip+c*aiq;}
+      for(let i=0;i<n;i++){const api=a[p][i],aqi=a[q][i];a[p][i]=c*api+s*aqi;a[q][i]=-s*api+c*aqi;}
+      for(let i=0;i<n;i++){const vip=V[i][p],viq=V[i][q];V[i][p]=c*vip+s*viq;V[i][q]=-s*vip+c*viq;}
+    }
+  }
+  const vals=[],vecs=[];
+  for(let j=0;j<n;j++){vals.push(a[j][j]);vecs.push(V.map(r=>r[j]));}
+  return {vals,vecs};
+}
+function hermitianEig(H){
+  const N=H.length;
+  const S=Array.from({length:2*N},()=>new Array(2*N).fill(0));
+  for(let i=0;i<N;i++)for(let j=0;j<N;j++){
+    const re=H[i][j].re, im=H[i][j].im;
+    S[i][j]=re;   S[i+N][j+N]=re;
+    S[i+N][j]=im; S[i][j+N]=-im;
+  }
+  const {vals,vecs}=jacobiRealSym(S);
+  // rebuild complex vectors z = x_upper + i x_lower, cluster by eigenvalue
+  const idx=[...vals.keys()].sort((p,q)=>vals[p]-vals[q]);
+  const outVals=[],outVecs=[];
+  let k=0;
+  while(k<idx.length){
+    let k2=k;const lam=vals[idx[k]];
+    while(k2<idx.length && Math.abs(vals[idx[k2]]-lam)<1e-6)k2++;
+    const cluster=[];
+    for(let t=k;t<k2;t++){
+      const w=vecs[idx[t]];
+      const z=[];for(let i=0;i<N;i++)z.push(cx(w[i],w[i+N]));
+      cluster.push(z);
+    }
+    const orth=gramSchmidt(cluster,1e-7);   // 2m real -> m complex
+    for(const z of orth){outVals.push(lam);outVecs.push(z);}
+    k=k2;
+  }
+  return {values:outVals,vectors:outVecs};
+}
+function eigProjector(eig,N,pred){
+  let P=zeros(N),dim=0;
+  for(let i=0;i<eig.values.length;i++)if(pred(eig.values[i])){P=mAdd(P,outer(eig.vectors[i]));dim++;}
+  return {P,dim};
+}
+
+/* ==================================================================
+   the hyperoperation
+   ================================================================== */
+function hyperoperation(P,Q,N){
+  const comm=frob(mSub(mMul(P,Q),mMul(Q,P)));
+  const compatible=comm<1e-7;
+  const Vbasis=gramSchmidt([...colsOf(P),...colsOf(Q)]);
+  const Vp=projectorFromOrtho(Vbasis);
+  const dimV=Vbasis.length;
+
+  // Eigen-decompose P-Q (values in [-1,1]) and P+Q (values in [0,2]).
+  // H11, H00 come from P+Q (isolated eigenvalues 2 and 0, no degeneracy
+  // mixing); H10, H01 and the incompatible 2D blocks come from P-Q.
+  const eigD=hermitianEig(mSub(P,Q));
+  const eigS=hermitianEig(mAdd(P,Q));
+  const units=[];
+  const near=(x,t)=>Math.abs(x-t)<1e-5;
+  let H10=zeros(N),d10=0,H01=zeros(N),d01=0;
+  let H11=zeros(N),d11=0,H00=zeros(N),d00=0;
+  const posGroups={};   // key c -> {c, vecs:[...]}  (0<c<1)
+  const negByVal=[];    // {c, vec}                  (matching -c)
+  for(let i=0;i<eigS.values.length;i++){
+    const lam=eigS.values[i], v=eigS.vectors[i];
+    if(near(lam,2)){H11=mAdd(H11,outer(v));d11++;}
+    else if(near(lam,0)){H00=mAdd(H00,outer(v));d00++;}
+  }
+  for(let i=0;i<eigD.values.length;i++){
+    const lam=eigD.values[i], v=eigD.vectors[i];
+    if(near(lam,1)){H10=mAdd(H10,outer(v));d10++;}
+    else if(near(lam,-1)){H01=mAdd(H01,outer(v));d01++;}
+    else if(lam>1e-5&&lam<1-1e-5){const key=lam.toFixed(4);(posGroups[key]=posGroups[key]||{c:lam,vecs:[]}).vecs.push(v);}
+    else if(lam<-1e-5&&lam>-1+1e-5){negByVal.push({c:-lam,vec:v});}
+  }
+  const pushUnit=(label,P,dim,inV,cont,note)=>units.push({label,P,dim,inV,cont,note});
+  if(d11)pushUnit('H11',H11,d11,true, d11>1,'common eigenspace, both propositions true'+(d11>1?'; arbitrary sub-projector (continuum)':''));
+  if(d10)pushUnit('H10',H10,d10,true, d10>1,'Im(P) ∩ Ker(Q)'+(d10>1?'; arbitrary sub-projector (continuum)':''));
+  if(d01)pushUnit('H01',H01,d01,true, d01>1,'Ker(P) ∩ Im(Q)'+(d01>1?'; arbitrary sub-projector (continuum)':''));
+  if(d00)pushUnit('H00',H00,d00,false,false,'both propositions false (in V⊥, excluded)');
+  // sectors
+  for(const key of Object.keys(posGroups).sort((a,b)=>posGroups[b].c-posGroups[a].c)){
+    const g=posGroups[key];const c=g.c;const m=g.vecs.length;
+    let Ps=zeros(N);for(const v of g.vecs)Ps=mAdd(Ps,outer(v));
+    for(const nb of negByVal)if(Math.abs(nb.c-c)<1e-4)Ps=mAdd(Ps,outer(nb.vec));
+    const theta=Math.asin(Math.min(1,c))*180/Math.PI;
+    pushUnit('block '+theta.toFixed(1)+'°',Ps,rankOf(Ps),true,m>1,
+      'incompatible 2D block(s), principal angle '+theta.toFixed(1)+'°'+(m>1?'; multiplicity '+m+' (continuum)':''));
+  }
+
+  const hasCont=units.some(u=>u.cont);
+  // finite block-constant members
+  const toggle=units.filter(u=>u.inV);
+  let elements=[];
+  if(toggle.length<=14){
+    for(let mask=0;mask<(1<<toggle.length);mask++){
+      let R=zeros(N);const chosen=[];
+      for(let b=0;b<toggle.length;b++)if(mask&(1<<b)){R=mAdd(R,toggle[b].P);chosen.push(toggle[b].label);}
+      elements.push({R,desc:chosen.length?chosen.join(' + '):'0 (zero projector)'});
+    }
+  }else{
+    elements=[{R:zeros(N),desc:'0 (zero projector)'},{R:Vp,desc:'Im(P)+Im(Q)'}];
+  }
+  // dedup + sort by rank
+  const uniq=[];
+  for(const e of elements){if(!uniq.some(u=>frob(mSub(u.R,e.R))<1e-6))uniq.push(e);}
+  uniq.sort((a,b)=>rankOf(a.R)-rankOf(b.R)||frob(a.R)-frob(b.R));
+
+  return {N,P,Q,comm,compatible,Vp,dimV,units,elements:uniq,hasCont};
+}
+function applyMat(A,v){const n=A.length;const out=[];for(let i=0;i<n;i++){let s=cx(0);
+  for(let j=0;j<n;j++)s=cadd(s,cmul(A[i][j],v[j]));out.push(s);}return out;}
+
+/* ==================================================================
+   parsing:  component lists + quick (symbolic) notation
+   ================================================================== */
+const SINGLE={'+':[1,1],'-':[1,-1],'−':[1,-1],'i':[1,'i'],'-i':[1,'-i'],'−i':[1,'-i']};
+const BELL={'phi+':[1,0,0,1],'phi-':[1,0,0,-1],'phi−':[1,0,0,-1],
+            'psi+':[0,1,1,0],'psi-':[0,1,-1,0],'psi−':[0,1,-1,0]};
+function ketVector(s,N){
+  const t=s.trim(),key=t.toLowerCase();
+  if(key in BELL){if(N!==4)throw '|'+t+'> (Bell) needs N=4';
+    return BELL[key].map(x=>cx(x));}
+  if(t.length&&/^[01]+$/.test(t)&&(1<<t.length)===N){
+    const v=Array.from({length:N},()=>cx(0));v[parseInt(t,2)]=cx(1);return v;}
+  if(key in SINGLE){if(N!==2)throw '|'+t+'> is single-qubit (N=2); use a bit string like |01> for many qubits';
+    return SINGLE[key].map(x=>x==='i'?cx(0,1):x==='-i'?cx(0,-1):cx(x));}
+  if(/^\d+$/.test(t)){const k=parseInt(t,10);if(k<1||k>N)throw '|'+t+'>: index out of range 1..'+N;
+    const v=Array.from({length:N},()=>cx(0));v[k-1]=cx(1);return v;}
+  throw 'unknown ket |'+t+'>';
+}
+function basisVec(k,N){if(k<1||k>N)throw 'e'+k+' out of range 1..'+N;
+  const v=Array.from({length:N},()=>cx(0));v[k-1]=cx(1);return v;}
+
+/* tokenizer for the arithmetic (after |..> and e<k> substitution) */
+function tokenize(s){
+  const toks=[];let i=0;
+  const re=/\s+/y;
+  while(i<s.length){
+    re.lastIndex=i;const ws=re.exec(s);if(ws&&ws.index===i){i+=ws[0].length;continue;}
+    const c=s[i];
+    if('+-−*/(),'.includes(c)){toks.push({t:c==='−'?'-':c});i++;continue;}
+    let m=/^\d+\.?\d*([eE][+-]?\d+)?j?/.exec(s.slice(i));
+    if(m){const g=m[0],imag=g.endsWith('j');
+      toks.push({t:'num',v:parseFloat(imag?g.slice(0,-1):g),imag});i+=g.length;continue;}
+    m=/^[A-Za-z_]\w*/.exec(s.slice(i));
+    if(m){toks.push({t:'id',v:m[0]});i+=m[0].length;continue;}
+    throw 'unexpected "'+c+'"';
+  }
+  toks.push({t:'end'});return toks;
+}
+/* value: {s:complex} scalar  or  {v:array} vector */
+function isVec(x){return x.v!==undefined;}
+function valAdd(a,b,sign){
+  if(isVec(a)&&isVec(b))return {v:a.v.map((z,i)=>sign>0?cadd(z,b.v[i]):csub(z,b.v[i]))};
+  if(!isVec(a)&&!isVec(b))return {s:sign>0?cadd(a.s,b.s):csub(a.s,b.s)};
+  throw 'cannot add a scalar and a vector';
+}
+function valMul(a,b){
+  if(!isVec(a)&&!isVec(b))return {s:cmul(a.s,b.s)};
+  if(isVec(a)&&!isVec(b))return {v:a.v.map(z=>cmul(z,b.s))};
+  if(!isVec(a)&&isVec(b))return {v:b.v.map(z=>cmul(z,a.s))};
+  throw 'cannot multiply two vectors';
+}
+function valDiv(a,b){if(isVec(b))throw 'cannot divide by a vector';
+  if(isVec(a))return {v:a.v.map(z=>cdiv(z,b.s))};return {s:cdiv(a.s,b.s)};}
+
+function makeParser(toks,ctx){
+  let p=0;
+  const peek=()=>toks[p],next=()=>toks[p++];
+  const FUN={sqrt:x=>({s:cx(Math.sqrt(x.s.re))}),
+    exp:x=>{const e=Math.exp(x.s.re);return {s:cx(e*Math.cos(x.s.im),e*Math.sin(x.s.im))};},
+    cos:x=>({s:cx(Math.cos(x.s.re))}),sin:x=>({s:cx(Math.sin(x.s.re))})};
+  function parseExpr(){
+    let a=parseTerm();
+    while(peek().t==='+'||peek().t==='-'){const op=next().t;const b=parseTerm();a=valAdd(a,b,op==='+'?1:-1);}
+    return a;
+  }
+  function parseTerm(){
+    let a=parseFactor();
+    while(peek().t==='*'||peek().t==='/'){const op=next().t;const b=parseFactor();a=op==='*'?valMul(a,b):valDiv(a,b);}
+    return a;
+  }
+  function parseFactor(){
+    const tk=peek();
+    if(tk.t==='+'){next();return parseFactor();}
+    if(tk.t==='-'){next();const f=parseFactor();return isVec(f)?{v:f.v.map(z=>cscale(z,-1))}:{s:cscale(f.s,-1)};}
+    return parseAtom();
+  }
+  function parseAtom(){
+    const tk=next();
+    if(tk.t==='num')return {s:tk.imag?cx(0,tk.v):cx(tk.v)};
+    if(tk.t==='('){const e=parseExpr();if(next().t!==')')throw 'missing )';return e;}
+    if(tk.t==='id'){
+      const id=tk.v;
+      if(id==='i'||id==='j'||id==='I')return {s:cx(0,1)};
+      if(id==='pi')return {s:cx(Math.PI)};
+      if(id==='e')return {s:cx(Math.E)};
+      let m=/^_B(\d+)$/.exec(id);if(m)return {v:basisVec(parseInt(m[1],10),ctx.N)};
+      m=/^_K(\d+)$/.exec(id);if(m)return {v:ketVector(ctx.kets[+m[1]],ctx.N)};
+      if(id in FUN){if(next().t!=='(')throw id+' needs ()';const arg=parseExpr();if(next().t!==')')throw 'missing )';return FUN[id](arg);}
+      // number with trailing j like "2j"? handled as num then id 'j' -> mult? allow "1j"
+      throw 'unknown symbol "'+id+'"';
+    }
+    throw 'unexpected token';
+  }
+  const val=parseExpr();
+  if(peek().t!=='end')throw 'trailing input';
+  return val;
+}
+function isSymbolic(line){return /\|/.test(line)||/(?<![A-Za-z0-9_.])e\d+/.test(line);}
+function parseState(line,N){
+  const kets=[];
+  let s=line.replace(/\|([^>]*)>/g,(m,g)=>{kets.push(g.trim());return '_K'+(kets.length-1);});
+  s=s.replace(/(?<![A-Za-z0-9_.])e(\d+)/g,'_B$1');
+  const val=makeParser(tokenize(s),{N,kets});
+  if(!isVec(val))throw 'expression is a scalar, not a vector';
+  if(val.v.length!==N)throw 'length '+val.v.length+', expected '+N;
+  return val.v;
+}
+function parseComponent(text){
+  const t=text.trim();if(t==='')return cx(0);
+  const val=makeParser(tokenize(t),{N:0,kets:[]});
+  if(isVec(val))throw 'a component must be a scalar';
+  return val.s;
+}
+function parseVectorLine(line,N){
+  const s=line.trim();
+  if(isSymbolic(s))return parseState(s,N);
+  const parts=s.split(',');
+  if(parts.length!==N)throw 'expected '+N+' components, got '+parts.length;
+  return parts.map(parseComponent);
+}
+function parseVectors(block,N){
+  const out=[];
+  for(const line of block.split('\n')){if(line.trim()===''||line.trim().startsWith('#'))continue;
+    out.push(parseVectorLine(line,N));}
+  if(out.length===0)throw 'no vectors given';
+  return out;
+}
+function parseMatrix(block,N){
+  const rows=[];
+  for(const line of block.split('\n')){if(line.trim()===''||line.trim().startsWith('#'))continue;
+    const parts=line.split(',');if(parts.length!==N)throw 'each row needs '+N+' entries';
+    rows.push(parts.map(parseComponent));}
+  if(rows.length!==N)throw 'expected '+N+' rows, got '+rows.length;
+  return rows;
+}
+function projectorReport(M){
+  const N=M.length;
+  const herm=frob(mSub(M,conjT(M)));
+  const idem=frob(mSub(mMul(M,M),M));
+  const ok=herm<1e-6&&idem<1e-6;
+  const eig=hermitianEig(mScaleReal(mAdd(M,conjT(M)),0.5));
+  return {ok,herm,idem,rank:ok?rankOf(M):null,
+    ev:eig.values.map(x=>x.toFixed(3)).join(', ')};
+}
+const mScaleReal=(A,s)=>A.map(r=>r.map(z=>cscale(z,s)));
+
+/* ==================================================================
+   random integer projector
+   ================================================================== */
+function randomIntVectors(N,rank,lo=-1,hi=2){
+  rank=Math.max(1,Math.min(rank,N-1));
+  for(let tries=0;tries<3000;tries++){
+    const rows=[];let allNonzero=true;
+    for(let r=0;r<rank;r++){const row=[];let nz=false;
+      for(let j=0;j<N;j++){const x=lo+Math.floor(Math.random()*(hi-lo+1));row.push(x);if(x)nz=true;}
+      if(!nz)allNonzero=false;rows.push(row);}
+    if(allNonzero&&realRank(rows)===rank)return rows;
+  }
+  return Array.from({length:rank},(_,i)=>Array.from({length:N},(_,j)=>i===j?1:0));
+}
+function realRank(rows){                     // Gaussian elimination on a copy
+  const M=rows.map(r=>r.map(Number));const R=M.length,C=M[0].length;let rank=0;
+  for(let col=0,row=0;col<C&&row<R;col++){
+    let piv=-1,best=1e-9;for(let i=row;i<R;i++)if(Math.abs(M[i][col])>best){best=Math.abs(M[i][col]);piv=i;}
+    if(piv<0)continue;[M[row],M[piv]]=[M[piv],M[row]];
+    for(let i=0;i<R;i++)if(i!==row){const f=M[i][col]/M[row][col];for(let j=col;j<C;j++)M[i][j]-=f*M[row][j];}
+    row++;rank++;
+  }
+  return rank;
+}
+function vectorsToText(vecs){
+  // full round-trippable precision, so a printed matrix re-parses to the
+  // exact same projector
+  const fmt=z=>{if(Math.abs(z.im)<1e-12){const r=z.re;return Math.abs(r-Math.round(r))<1e-12?String(Math.round(r)):String(r);}
+    return String(z.re)+(z.im>=0?'+':'')+String(z.im)+'j';};
+  return vecs.map(v=>v.map(x=>fmt(typeof x==='number'?cx(x):x)).join(', ')).join('\n');
+}
+const matrixToText=M=>vectorsToText(M);           // rows of complex -> text
+const rangeVectors=P=>gramSchmidt(colsOf(P));     // orthonormal basis of Im(P)
+
+/* ==================================================================
+   presets
+   ================================================================== */
+const PRESETS={
+ 'C2 · z vs x  (incompatible qubit)':{N:2,P:['|0>'],Q:['|+>']},
+ 'C2 · z vs z-orthogonal':{N:2,P:['|0>'],Q:['|1>']},
+ 'C3 · incompatible rank-2':{N:3,P:['e1','e2'],Q:['e1','e2+e3']},
+ 'C3 · compatible (nested)':{N:3,P:['e1','e2'],Q:['e1']},
+ 'C3 · shared superposition (non-diagonal R)':{N:3,P:['1,1,1','1,-1,0'],Q:['1,1,1','0,1,-1']},
+ 'C4 · two-qubit rank-2 (Bell)':{N:4,P:['|Phi+>','|01>'],Q:['|Phi+>','|Psi+>']},
+ 'C4 · commuting rank-2 (8-element lattice)':{N:4,P:['e1','e4'],Q:['e1','e2']},
+ 'C4 · Bell-basis pair (entangled outputs)':{N:4,P:['|Phi+>','|Psi+>'],Q:['|Phi+>','|Psi->']},
+ 'C6 · rank-3 sharing a plane (continuum)':{N:6,P:['e1','e2','e3'],Q:['e1','e2','e3+e4']},
+ 'C6 · incompatible rank-3 (two angles)':{N:6,P:['e1','e2','e3'],Q:['e1','e2+e4','e3+2*e5']},
+ 'C8 · three qubits: GHZ vs tilted':{N:8,P:['|000>','|111>'],Q:['|000>','|111>+|011>']},
+};
+
+/* ==================================================================
+   UI
+   ================================================================== */
+const $=id=>document.getElementById(id);
+const state={result:null,selected:-1};
+
+function projectorCard(name){
+  const wrap=document.createElement('div');wrap.className='pcard';
+  wrap.innerHTML=`
+    <h3>Projector ${name}</h3>
+    <div class="modes">
+      <label><input type="radio" name="mode${name}" value="vectors" checked> spanning vectors</label>
+      <label><input type="radio" name="mode${name}" value="matrix"> full matrix</label>
+    </div>
+    <div class="hint" data-hint></div>
+    <textarea data-txt spellcheck="false"></textarea>
+    <div class="status mut" data-status>(empty)</div>
+    <div class="ptools">
+      <button data-check>check</button>
+      <button data-random>random</button>
+      <span class="rk">rank <input type="number" data-rank min="1" max="12" value="1"></span>
+    </div>`;
+  return wrap;
+}
+
+function currentN(){return parseInt($('dim').value,10);}
+function cardMode(card){return card.querySelector('input[type=radio]:checked').value;}
+function cardText(card){return card.querySelector('[data-txt]').value;}
+
+function buildProjector(card){
+  const N=currentN(),mode=cardMode(card),block=cardText(card);
+  if(mode==='vectors')return projectorFromVectors(parseVectors(block,N),N);
+  const M=parseMatrix(block,N);const rep=projectorReport(M);
+  if(!rep.ok)throw 'not a projector ('+(rep.herm>=1e-6?'not Hermitian':'not idempotent')+')';
+  return M;
+}
+function validateCard(card){
+  const st=card.querySelector('[data-status]');const N=currentN();const block=cardText(card);
+  if(block.trim()===''){st.className='status mut';st.textContent='(empty)';return;}
+  try{
+    if(cardMode(card)==='vectors'){const P=projectorFromVectors(parseVectors(block,N),N);
+      st.className='status ok';st.textContent='✓  rank '+rankOf(P);}
+    else{const M=parseMatrix(block,N);const rep=projectorReport(M);
+      st.className='status '+(rep.ok?'ok':'err');
+      st.textContent=(rep.ok?'✓  valid projector, rank '+rep.rank
+        :'✗  '+(rep.herm>=1e-6?'not Hermitian':'not idempotent'));}
+  }catch(e){st.className='status err';st.textContent='✗  '+e;}
+}
+function updateHint(card,name){
+  const N=currentN();const h=card.querySelector('[data-hint]');
+  h.innerHTML=cardMode(card)==='vectors'
+    ? `one spanning vector of the range per line — ${N} components (1, 0, …) or quick notation (e1, |0&gt;, |Phi+&gt;)`
+    : `the ${N}×${N} matrix, one row per line (must satisfy P = P* = P²)`;
+}
+
+function convertMode(card){          // convert existing content to the new representation
+  const N=currentN(),newMode=cardMode(card),txt=card.querySelector('[data-txt]');
+  const block=txt.value;if(block.trim()==='')return;
+  try{
+    if(newMode==='matrix'){                       // vectors -> projector matrix
+      txt.value=matrixToText(projectorFromVectors(parseVectors(block,N),N));
+    }else{                                         // matrix -> range basis vectors
+      const M=parseMatrix(block,N);
+      if(projectorReport(M).ok) txt.value=vectorsToText(rangeVectors(M));
+    }
+  }catch(e){/* leave content untouched; validateCard will flag it */}
+}
+let cardP,cardQ;
+function wireCard(card,name){
+  const txt=card.querySelector('[data-txt]');
+  txt.addEventListener('input',()=>validateCard(card));
+  card.querySelectorAll('input[type=radio]').forEach(r=>r.addEventListener('change',()=>{
+    convertMode(card);updateHint(card,name);validateCard(card);}));
+  card.querySelector('[data-random]').addEventListener('click',()=>{
+    const N=currentN();const rk=parseInt(card.querySelector('[data-rank]').value,10)||1;
+    const vecs=randomIntVectors(N,rk).map(r=>r.map(x=>cx(x)));
+    txt.value = cardMode(card)==='matrix'
+      ? matrixToText(projectorFromVectors(vecs,N))
+      : vectorsToText(vecs);
+    validateCard(card);
+  });
+  card.querySelector('[data-check]').addEventListener('click',()=>{
+    const N=currentN();
+    try{
+      const M=cardMode(card)==='vectors'
+        ?projectorFromVectors(parseVectors(cardText(card),N),N):parseMatrix(cardText(card),N);
+      const rep=projectorReport(M);
+      const off=offDiagMax(M);
+      alert(`Projector ${name}\n\n`
+        +`size          ${N} × ${N}\n`
+        +`Hermitian     ||M−M*||  = ${rep.herm.toExponential(2)}   ${rep.herm<1e-6?'OK':'FAIL'}\n`
+        +`idempotent    ||M²−M||  = ${rep.idem.toExponential(2)}   ${rep.idem<1e-6?'OK':'FAIL'}\n`
+        +`eigenvalues   ${rep.ev}\n`
+        +`shape         ${off<1e-6?'diagonal matrix':'has off-diagonal entries'}\n\n`
+        +(rep.ok?`=> valid orthogonal projector of rank ${rep.rank}`:'=> NOT an orthogonal projector'));
+    }catch(e){alert('Projector '+name+'\n\n'+e);}
+  });
+}
+function offDiagMax(M){let m=0;for(let i=0;i<M.length;i++)for(let j=0;j<M.length;j++)if(i!==j)m=Math.max(m,cabs(M[i][j]));return m;}
+
+/* ---- rendering ---- */
+function esc(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;');}
+function renderReport(r){
+  const L=[];
+  L.push(`<span class="big">N = ${r.N}</span>    rank P = ${rankOf(r.P)},  rank Q = ${rankOf(r.Q)}`);
+  L.push(`‖[P,Q]‖ = ${r.comm.toFixed(4)}    `+(r.compatible
+      ?'<span class="ok">COMPATIBLE</span>':'<span class="warn">INCOMPATIBLE</span>'));
+  L.push(`dim( Im P + Im Q ) = ${r.dimV}`);
+  L.push('');
+  L.push('<span class="h">Common-invariant sectors</span>');
+  for(const u of r.units){
+    const tag=u.cont?'warn':(u.inV?'':'mut');
+    const extra=u.cont?'  [continuum]':(u.inV?'':'  (in V⊥, excluded)');
+    L.push(`<span class="${tag}">  ${esc(u.label)}  ·  dim ${u.dim}${extra}</span>`);
+    L.push(`<span class="mut">      ${esc(u.note)}</span>`);
+  }
+  L.push('');
+  L.push('<span class="h">Discrete part of P ∘ Q</span>');
+  const ranks=r.elements.map(e=>rankOf(e.R)).sort((a,b)=>a-b);
+  L.push(`  ${r.elements.length} block-constant elements · ranks [${ranks.join(', ')}]`);
+  if(r.hasCont)L.push('<span class="warn">  a sector carries continuous freedom: the full P ∘ Q is\n  infinite; listed below are its extreme (block-constant) members.</span>');
+  $('report').innerHTML=L.join('\n');
+}
+function renderElements(r){
+  const ul=$('elems');ul.innerHTML='';
+  r.elements.forEach((e,k)=>{
+    const li=document.createElement('li');
+    li.innerHTML=`<span class="rk">rank ${rankOf(e.R)}</span><span class="ds">${esc(e.desc)}</span>`;
+    li.addEventListener('click',()=>{selectElement(k);});
+    ul.appendChild(li);
+  });
+}
+function selectElement(k){
+  state.selected=k;
+  [...$('elems').children].forEach((li,i)=>li.classList.toggle('sel',i===k));
+  const e=state.result.elements[k];
+  drawHeat($('mapR'),e.R);
+  $('selinfo').textContent='R = '+e.desc+'   (rank '+rankOf(e.R)+')';
+}
+
+/* ---- exact-value prettifier:  0.7071 -> √2/2,  0.3333 -> 1/3 ---- */
+function prettyReal(x){
+  if(Math.abs(x)<1e-10)return '0';
+  const s=x<0?'-':'',a=Math.abs(x);
+  for(let d=1;d<=12;d++){
+    const sd=Math.sqrt(d);
+    for(let q=1;q<=12;q++){
+      const p=Math.round(a*q/sd);
+      if(p>=1&&p<=64&&Math.abs(a-p*sd/q)<1e-9){
+        if(d===1)return s+(q===1?String(p):p+'/'+q);
+        const num=(p===1?'':String(p))+'√'+d;
+        return s+(q===1?num:num+'/'+q);
+      }
+    }
+  }
+  return String(Math.round(x*1e6)/1e6);
+}
+function prettyComplex(z){
+  const re=Math.abs(z.re)<1e-10?0:z.re, im=Math.abs(z.im)<1e-10?0:z.im;
+  if(im===0)return prettyReal(re);
+  const imPart=(Math.abs(Math.abs(im)-1)<1e-10?'':prettyReal(Math.abs(im)))+'i';
+  if(re===0)return (im<0?'−':'')+imPart;
+  return prettyReal(re)+(im<0?' − ':' + ')+imPart;
+}
+
+/* ---- heatmaps ---- */
+function lerp(a,b,t){return a+(b-a)*t;}
+function divColor(t){ // t in [-1,1]
+  const cream=[243,239,230],pos=[156,90,56],neg=[76,90,107];
+  t=Math.max(-1,Math.min(1,t));
+  const c=t>=0?pos:neg,u=Math.abs(t);
+  return `rgb(${Math.round(lerp(cream[0],c[0],u))},${Math.round(lerp(cream[1],c[1],u))},${Math.round(lerp(cream[2],c[2],u))})`;
+}
+function magColor(m){const cream=[243,239,230],ink=[40,38,34];m=Math.max(0,Math.min(1,m));
+  return `rgb(${Math.round(lerp(cream[0],ink[0],m))},${Math.round(lerp(cream[1],ink[1],m))},${Math.round(lerp(cream[2],ink[2],m))})`;}
+function drawHeat(cv,M){
+  const size=170,dpr=window.devicePixelRatio||1;
+  cv.width=Math.round(size*dpr);cv.height=Math.round(size*dpr);
+  cv.style.width=size+'px';cv.style.height=size+'px';
+  const g=cv.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,size,size);
+  cv._M=M;
+  if(!M){cv._geom=null;g.fillStyle='#b9b1a1';g.font='20px '+var_serif();
+    g.textAlign='center';g.textBaseline='middle';g.fillText('—',size/2,size/2);return;}
+  const N=M.length,pad=5,cell=(size-2*pad)/N;
+  cv._geom={pad,cell,N};
+  let vmax=1e-9;for(const r of M)for(const z of r)vmax=Math.max(vmax,cabs(z));
+  let real=true;for(const r of M)for(const z of r)if(Math.abs(z.im)>1e-7)real=false;
+  const mag=$('magtog').checked||!real;
+  for(let i=0;i<N;i++)for(let j=0;j<N;j++){
+    const z=M[i][j];const x=pad+j*cell,y=pad+i*cell;
+    g.fillStyle=mag?magColor(cabs(z)/vmax):divColor(z.re/vmax);
+    g.fillRect(x,y,cell,cell);
+    g.strokeStyle='rgba(120,110,90,0.16)';g.lineWidth=0.75;g.strokeRect(x+.4,y+.4,cell-.8,cell-.8);
+    if(N<=4){g.fillStyle='rgba(30,28,24,0.82)';g.font='italic 11px '+var_math();
+      g.textAlign='center';g.textBaseline='middle';
+      const txt=(real&&!mag)?prettyReal(z.re):prettyComplex(z);
+      g.fillText(txt.length>6?(mag?cabs(z).toFixed(2):z.re.toFixed(2)):txt,x+cell/2,y+cell/2);}
+  }
+}
+const var_serif=()=>getComputedStyle(document.body).getPropertyValue('--serif')||'serif';
+const var_math=()=>getComputedStyle(document.body).getPropertyValue('--math')||'serif';
+function showTip(ev,cv){
+  const tip=$('tip'),M=cv._M,geom=cv._geom;
+  if(!M||!geom){tip.style.display='none';return;}
+  const rect=cv.getBoundingClientRect();
+  const j=Math.floor((ev.clientX-rect.left-geom.pad)/geom.cell);
+  const i=Math.floor((ev.clientY-rect.top-geom.pad)/geom.cell);
+  if(i<0||j<0||i>=geom.N||j>=geom.N){tip.style.display='none';return;}
+  tip.innerHTML='<span class="ij">('+(i+1)+','+(j+1)+')</span>'+prettyComplex(M[i][j]);
+  tip.style.display='block';
+  tip.style.left=(ev.clientX+14)+'px';tip.style.top=(ev.clientY+14)+'px';
+}
+function drawLegend(){
+  const mag=$('magtog').checked;
+  const el=$('legend');el.innerHTML='';
+  const cvs=document.createElement('canvas');cvs.width=120;cvs.height=12;
+  const g=cvs.getContext('2d');
+  for(let k=0;k<120;k++){const t=k/119;g.fillStyle=mag?magColor(t):divColor(2*t-1);g.fillRect(k,0,1.4,12);}
+  const lab=(x)=>{const s=document.createElement('span');s.textContent=x;return s;};
+  el.appendChild(lab(mag?'0':'−1'));el.appendChild(cvs);el.appendChild(lab(mag?'max':'+1'));
+}
+
+/* ---- top-level actions ---- */
+function compute(){
+  try{
+    const N=currentN();
+    const P=buildProjector(cardP),Q=buildProjector(cardQ);
+    const r=hyperoperation(P,Q,N);state.result=r;state.selected=-1;
+    renderReport(r);renderElements(r);
+    drawHeat($('mapP'),P);drawHeat($('mapQ'),Q);drawHeat($('mapR'),null);
+    $('selinfo').textContent='Click an element to view it';
+  }catch(e){alert('Input error\n\n'+e);}
+}
+function loadPreset(){
+  const cfg=PRESETS[$('preset').value];
+  $('dim').value=cfg.N;
+  cardP.querySelector('input[value=vectors]').checked=true;
+  cardQ.querySelector('input[value=vectors]').checked=true;
+  cardP.querySelector('[data-txt]').value=cfg.P.join('\n');
+  cardQ.querySelector('[data-txt]').value=cfg.Q.join('\n');
+  updateHint(cardP,'P');updateHint(cardQ,'Q');
+  validateCard(cardP);validateCard(cardQ);
+  compute();
+}
+function onDimChange(){updateHint(cardP,'P');updateHint(cardQ,'Q');validateCard(cardP);validateCard(cardQ);}
+
+function init(){
+  const dim=$('dim');for(let n=2;n<=12;n++){const o=document.createElement('option');o.value=n;o.textContent=n;dim.appendChild(o);}
+  const pr=$('preset');Object.keys(PRESETS).forEach(k=>{const o=document.createElement('option');o.value=k;o.textContent=k;pr.appendChild(o);});
+  cardP=projectorCard('P');cardQ=projectorCard('Q');
+  $('pqhost').appendChild(cardP);$('pqhost').appendChild(cardQ);
+  wireCard(cardP,'P');wireCard(cardQ,'Q');
+  $('compute').addEventListener('click',compute);
+  $('preset').addEventListener('change',loadPreset);
+  dim.addEventListener('change',onDimChange);
+  $('magtog').addEventListener('change',()=>{drawLegend();if(state.result){drawHeat($('mapP'),state.result.P);drawHeat($('mapQ'),state.result.Q);if(state.selected>=0)drawHeat($('mapR'),state.result.elements[state.selected].R);}});
+  // hover tooltip showing the exact matrix entry
+  const tip=document.createElement('div');tip.id='tip';document.body.appendChild(tip);
+  ['mapP','mapQ','mapR'].forEach(id=>{const cv=$(id);
+    cv.addEventListener('mousemove',ev=>showTip(ev,cv));
+    cv.addEventListener('mouseleave',()=>{$('tip').style.display='none';});});
+  drawLegend();
+  pr.selectedIndex=2;loadPreset();
+}
+window.HX={hyperoperation,projectorFromVectors,parseVectors,PRESETS,rankOf}; // for console self-test
+init();
+</script>
+</body>
+</html>
