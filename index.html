@@ -76,8 +76,14 @@ h2.step .n{display:inline-flex;align-items:center;justify-content:center;width:2
 
 .row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;}
 label.fld{font-size:14.5px;color:var(--ink);}
+/* step-1 controls: label stacked above select, bottom-aligned */
+.ctrlrow{display:flex;gap:18px;flex-wrap:wrap;align-items:flex-end;}
+.ctrl{display:flex;flex-direction:column;gap:5px;}
+.ctrl.grow{flex:1;min-width:230px;}
+.ctrl label{font-family:var(--serif);font-size:13.5px;color:var(--muted);}
+.ctrl select{width:100%;}
 select,input[type=number]{font-family:var(--mono);font-size:13px;color:var(--ink);
-  background:#fff;border:1px solid var(--rule);border-radius:2px;padding:4px 7px;}
+  background:#fff;border:1px solid var(--rule);border-radius:2px;padding:5px 8px;}
 select{cursor:pointer;}
 select:focus,input:focus,textarea:focus{outline:2px solid var(--accent);outline-offset:0;}
 
@@ -140,17 +146,19 @@ canvas.heat{cursor:crosshair;}
   padding:5px 10px;border-radius:3px;box-shadow:0 3px 10px rgba(40,34,24,.32);}
 #tip .ij{font-family:var(--mono);font-size:11px;color:#c9bfa8;margin-right:7px;}
 
-/* prose / explanatory section */
+/* prose / explanatory section — single readable column */
 .prose{margin-top:16px;}
-.prose h2{font-family:var(--serif);font-size:23px;font-weight:400;margin:0 0 10px;}
-.prose h3{font-family:var(--serif);font-variant:small-caps;letter-spacing:.03em;font-size:16.5px;
-  color:var(--accent);margin:20px 0 5px;}
-.prose p{margin:0 0 11px;max-width:66ch;font-size:16.5px;line-height:1.55;}
-.prose .lead{font-size:18.5px;font-style:italic;color:var(--accent);max-width:66ch;margin-bottom:14px;}
+.prose h2{font-family:var(--serif);font-size:24px;font-weight:400;margin:0 0 12px;}
+.prose h3{font-family:var(--serif);font-variant:small-caps;letter-spacing:.03em;font-size:17px;
+  color:var(--accent);margin:24px 0 6px;}
+.prose p{margin:0 0 12px;font-size:16.5px;line-height:1.6;}
+.prose .lead{font-size:19px;font-style:italic;color:var(--accent);margin-bottom:16px;
+  padding-bottom:14px;border-bottom:1px solid var(--rule-soft);}
 .prose .m{font-family:var(--math);font-style:italic;}
-.prose .cols{display:grid;grid-template-columns:1fr 1fr;gap:26px;}
-@media(max-width:760px){.prose .cols{grid-template-columns:1fr;gap:0;}}
-.prose .formula{margin:4px 0 12px;font-size:17px;}
+.prose .cols{display:block;max-width:72ch;}      /* linear reading order */
+.prose .cols > div + div{margin-top:2px;}
+.prose .formula{margin:8px 0 14px;font-size:17px;}
+.prose .lead,.prose h2{max-width:72ch;}
 
 /* colophon */
 .colophon{margin-top:16px;}
@@ -194,13 +202,15 @@ footer{margin-top:34px;border-top:1px solid var(--rule);padding-top:14px;
     <div>
       <div class="panel">
         <h2 class="step"><span class="n">1</span> Dimension &amp; example</h2>
-        <div class="row">
-          <label class="fld">N =
+        <div class="ctrlrow">
+          <div class="ctrl">
+            <label for="dim">Dimension <span class="v">N</span></label>
             <select id="dim"></select>
-          </label>
-          <label class="fld" style="flex:1;min-width:180px;">preset
-            <select id="preset" style="width:100%;"></select>
-          </label>
+          </div>
+          <div class="ctrl grow">
+            <label for="preset">Worked example</label>
+            <select id="preset"></select>
+          </div>
         </div>
       </div>
 
