@@ -107,6 +107,13 @@ button:hover{background:#f3efe4;border-color:var(--accent);}
 button.go{width:100%;margin-top:16px;padding:11px;font-size:14px;letter-spacing:.14em;
   text-transform:uppercase;background:var(--ink);color:var(--paper);border-color:var(--ink);}
 button.go:hover{background:#000;}
+.assoc-tog{display:block;font-family:var(--serif);font-size:13.5px;color:var(--muted);
+  margin:0 0 12px;cursor:pointer;line-height:1.4;}
+.assoc-tog input{vertical-align:-1px;margin-right:5px;}
+ul.elems li .tag{margin-left:auto;font-size:10.5px;letter-spacing:.06em;padding:1px 6px;border-radius:9px;}
+ul.elems li .tag.both{background:#e6ece4;color:#3f6b4a;}
+ul.elems li .tag.lhs{background:#efe1d6;color:#9c5a38;}
+ul.elems li .tag.rhs{background:#e0e5ec;color:#4c5a6b;}
 
 /* quick notation */
 aside.cheat{margin-top:14px;}
@@ -215,8 +222,12 @@ footer{margin-top:34px;border-top:1px solid var(--rule);padding-top:14px;
       </div>
 
       <div class="panel">
-        <h2 class="step"><span class="n">2</span> Define P and Q</h2>
+        <h2 class="step"><span class="n">2</span> Define the projectors</h2>
+        <label class="assoc-tog"><input type="checkbox" id="ternary">
+          associativity mode — add a third projector <span class="v">R</span> and
+          test <span class="m">(P∘Q)∘R</span> against <span class="m">P∘(Q∘R)</span></label>
         <div class="grid2" id="pqhost"></div>
+        <div id="rhost" style="display:none;margin-top:14px;"></div>
         <button class="go" id="compute">Compute&nbsp; P ∘ Q</button>
       </div>
 
@@ -250,7 +261,8 @@ footer{margin-top:34px;border-top:1px solid var(--rule);padding-top:14px;
         <div class="maps">
           <div class="mapbox"><div class="cap">P</div><canvas class="heat" id="mapP"></canvas></div>
           <div class="mapbox"><div class="cap">Q</div><canvas class="heat" id="mapQ"></canvas></div>
-          <div class="mapbox"><div class="cap">selected R</div><canvas class="heat" id="mapR"></canvas></div>
+          <div class="mapbox" id="mapTbox" style="display:none"><div class="cap">R</div><canvas class="heat" id="mapT"></canvas></div>
+          <div class="mapbox"><div class="cap">selected</div><canvas class="heat" id="mapR"></canvas></div>
         </div>
         <div class="selinfo" id="selinfo">Click an element to view it</div>
         <div class="maptools">
@@ -784,6 +796,7 @@ const PRESETS={
  'C6 · rank-3 sharing a plane (continuum)':{N:6,P:['e1','e2','e3'],Q:['e1','e2','e3+e4']},
  'C6 · incompatible rank-3 (two angles)':{N:6,P:['e1','e2','e3'],Q:['e1','e2+e4','e3+2*e5']},
  'C8 · three qubits: GHZ vs tilted':{N:8,P:['|000>','|111>'],Q:['|000>','|111>+|011>']},
+ 'C3 · non-associative triple (P∘Q∘R)':{N:3,P:['e1'],Q:['e2'],R:['e1+e2']},
 };
 
 /* ==================================================================
@@ -854,7 +867,7 @@ function convertMode(card){          // convert existing content to the new repr
     }
   }catch(e){/* leave content untouched; validateCard will flag it */}
 }
-let cardP,cardQ;
+let cardP,cardQ,cardR;
 function wireCard(card,name){
   const txt=card.querySelector('[data-txt]');
   txt.addEventListener('input',()=>validateCard(card));
@@ -928,9 +941,12 @@ function renderReport(r){
 }
 function renderElements(r){
   const ul=$('elems');ul.innerHTML='';
+  const tagtxt={both:'both',lhs:'(P∘Q)∘R',rhs:'P∘(Q∘R)'};
   r.elements.forEach((e,k)=>{
     const li=document.createElement('li');
-    li.innerHTML=`<span class="rk">rank ${rankOf(e.R)}</span><span class="ds">${esc(e.desc)}</span>`;
+    let html=`<span class="rk">rank ${rankOf(e.R)}</span><span class="ds">${esc(e.desc)}</span>`;
+    if(e.tag)html+=`<span class="tag ${e.tag}">${tagtxt[e.tag]}</span>`;
+    li.innerHTML=html;
     li.addEventListener('click',()=>{selectElement(k);});
     ul.appendChild(li);
   });
@@ -1026,7 +1042,9 @@ function drawLegend(){
 }
 
 /* ---- top-level actions ---- */
-function compute(){
+function isTernary(){return $('ternary')&&$('ternary').checked;}
+function compute(){ return isTernary()?computeTernary():computeBinary(); }
+function computeBinary(){
   try{
     const N=currentN();
     const P=buildProjector(cardP),Q=buildProjector(cardQ);
@@ -1036,6 +1054,65 @@ function compute(){
     $('selinfo').textContent='Click an element to view it';
   }catch(e){alert('Input error\n\n'+e);}
 }
+const sameMat=(A,B)=>frob(mSub(A,B))<1e-6;
+const inSet=(arr,M)=>arr.some(X=>sameMat(X,M));
+function computeTernary(){
+  try{
+    const N=currentN();
+    const P=buildProjector(cardP),Q=buildProjector(cardQ),R=buildProjector(cardR);
+    let cont=false;
+    const AB=hyperoperation(P,Q,N); cont=cont||AB.hasCont;
+    const BC=hyperoperation(Q,R,N); cont=cont||BC.hasCont;
+    const lhs=[];                                   // (P∘Q)∘R
+    for(const e of AB.elements){const s=hyperoperation(e.R,R,N);cont=cont||s.hasCont;
+      for(const f of s.elements)if(!inSet(lhs,f.R))lhs.push(f.R);}
+    const rhs=[];                                   // P∘(Q∘R)
+    for(const e of BC.elements){const s=hyperoperation(P,e.R,N);cont=cont||s.hasCont;
+      for(const f of s.elements)if(!inSet(rhs,f.R))rhs.push(f.R);}
+    const all=[];
+    for(const M of lhs)all.push({R:M,tag:inSet(rhs,M)?'both':'lhs'});
+    for(const M of rhs)if(!inSet(lhs,M))all.push({R:M,tag:'rhs'});
+    all.sort((a,b)=>rankOf(a.R)-rankOf(b.R)||a.tag.localeCompare(b.tag));
+    all.forEach(x=>{x.desc=x.tag==='both'?'in both sides':x.tag==='lhs'?'only in (P∘Q)∘R':'only in P∘(Q∘R)';});
+    const associative=all.every(x=>x.tag==='both');
+    const res={ternary:true,N,P,Q,R,elements:all,hasCont:cont,associative,
+      lhsCount:lhs.length,rhsCount:rhs.length,
+      onlyL:all.filter(x=>x.tag==='lhs').length,onlyR:all.filter(x=>x.tag==='rhs').length,
+      commPQ:frob(mSub(mMul(P,Q),mMul(Q,P))),commQR:frob(mSub(mMul(Q,R),mMul(R,Q))),
+      commPR:frob(mSub(mMul(P,R),mMul(R,P)))};
+    state.result=res;state.selected=-1;
+    renderTernaryReport(res);renderElements(res);
+    drawHeat($('mapP'),P);drawHeat($('mapQ'),Q);drawHeat($('mapT'),R);drawHeat($('mapR'),null);
+    $('selinfo').textContent='Click an element to view it';
+  }catch(e){alert('Input error\n\n'+e);}
+}
+function renderTernaryReport(r){
+  const L=[];
+  L.push(`<span class="big">N = ${r.N}</span>   ranks: P ${rankOf(r.P)}, Q ${rankOf(r.Q)}, R ${rankOf(r.R)}`);
+  L.push(`‖[P,Q]‖ ${r.commPQ.toFixed(3)}   ‖[Q,R]‖ ${r.commQR.toFixed(3)}   ‖[P,R]‖ ${r.commPR.toFixed(3)}`);
+  L.push('');
+  L.push(`|(P∘Q)∘R| = ${r.lhsCount}      |P∘(Q∘R)| = ${r.rhsCount}`);
+  L.push('');
+  if(!r.hasCont){                                    // exact regime
+    if(r.associative)
+      L.push('<span class="ok">ASSOCIATIVE on this triple.</span>\n(P∘Q)∘R = P∘(Q∘R), verified exactly\n(every hyperproduct in the chain is finite).');
+    else{
+      L.push('<span class="warn">NOT ASSOCIATIVE on this triple — verified exactly.</span>');
+      L.push(`  ${r.onlyL} element(s) lie only in (P∘Q)∘R, ${r.onlyR} only in P∘(Q∘R).`);
+      L.push('  See the tagged list below; click any to view its matrix.');
+    }
+  }else{                                             // continuum present
+    L.push('<span class="warn">Inconclusive: a hyperproduct in the chain is an\n  infinite (continuum) family.</span>');
+    L.push('  The tool compares only the finite block-constant skeletons,');
+    L.push('  which '+(r.associative?'coincide':'differ')+' here — this is not a proof either way.');
+  }
+  $('report').innerHTML=L.join('\n');
+}
+function setTernary(on){
+  $('rhost').style.display=on?'block':'none';
+  $('mapTbox').style.display=on?'':'none';
+  $('compute').innerHTML=on?'Test&nbsp; P ∘ Q ∘ R':'Compute&nbsp; P ∘ Q';
+}
 function loadPreset(){
   const cfg=PRESETS[$('preset').value];
   $('dim').value=cfg.N;
@@ -1043,22 +1120,34 @@ function loadPreset(){
   cardQ.querySelector('input[value=vectors]').checked=true;
   cardP.querySelector('[data-txt]').value=cfg.P.join('\n');
   cardQ.querySelector('[data-txt]').value=cfg.Q.join('\n');
+  const hasR=!!cfg.R;
+  $('ternary').checked=hasR;setTernary(hasR);
+  if(hasR){cardR.querySelector('input[value=vectors]').checked=true;
+    cardR.querySelector('[data-txt]').value=cfg.R.join('\n');
+    updateHint(cardR,'R');validateCard(cardR);}
   updateHint(cardP,'P');updateHint(cardQ,'Q');
   validateCard(cardP);validateCard(cardQ);
   compute();
 }
-function onDimChange(){updateHint(cardP,'P');updateHint(cardQ,'Q');validateCard(cardP);validateCard(cardQ);}
+function onDimChange(){[cardP,cardQ,cardR].forEach(c=>{updateHint(c,'');validateCard(c);});}
 
 function init(){
   const dim=$('dim');for(let n=2;n<=12;n++){const o=document.createElement('option');o.value=n;o.textContent=n;dim.appendChild(o);}
   const pr=$('preset');Object.keys(PRESETS).forEach(k=>{const o=document.createElement('option');o.value=k;o.textContent=k;pr.appendChild(o);});
-  cardP=projectorCard('P');cardQ=projectorCard('Q');
+  cardP=projectorCard('P');cardQ=projectorCard('Q');cardR=projectorCard('R');
   $('pqhost').appendChild(cardP);$('pqhost').appendChild(cardQ);
-  wireCard(cardP,'P');wireCard(cardQ,'Q');
+  $('rhost').appendChild(cardR);
+  wireCard(cardP,'P');wireCard(cardQ,'Q');wireCard(cardR,'R');
   $('compute').addEventListener('click',compute);
   $('preset').addEventListener('change',loadPreset);
   dim.addEventListener('change',onDimChange);
-  $('magtog').addEventListener('change',()=>{drawLegend();if(state.result){drawHeat($('mapP'),state.result.P);drawHeat($('mapQ'),state.result.Q);if(state.selected>=0)drawHeat($('mapR'),state.result.elements[state.selected].R);}});
+  $('ternary').addEventListener('change',()=>{
+    const on=$('ternary').checked;setTernary(on);
+    if(on&&cardR.querySelector('[data-txt]').value.trim()===''){
+      cardR.querySelector('input[value=vectors]').checked=true;
+      cardR.querySelector('[data-txt]').value='e1';updateHint(cardR,'R');validateCard(cardR);}
+    compute();});
+  $('magtog').addEventListener('change',()=>{drawLegend();const r=state.result;if(r){drawHeat($('mapP'),r.P);drawHeat($('mapQ'),r.Q);if(r.ternary)drawHeat($('mapT'),r.R);if(state.selected>=0)drawHeat($('mapR'),r.elements[state.selected].R);}});
   // enlarge editor modal
   const ov=document.createElement('div');ov.className='modal-ov';ov.id='mo-ov';
   ov.innerHTML='<div class="modal"><h3 id="mo-title"></h3><div class="sub" id="mo-sub"></div>'
@@ -1072,7 +1161,7 @@ function init(){
   document.addEventListener('keydown',ev=>{if(ev.key==='Escape'&&ov.style.display==='flex')closeEditor(false);});
   // hover tooltip showing the exact matrix entry
   const tip=document.createElement('div');tip.id='tip';document.body.appendChild(tip);
-  ['mapP','mapQ','mapR'].forEach(id=>{const cv=$(id);
+  ['mapP','mapQ','mapT','mapR'].forEach(id=>{const cv=$(id);
     cv.addEventListener('mousemove',ev=>showTip(ev,cv));
     cv.addEventListener('mouseleave',()=>{$('tip').style.display='none';});});
   drawLegend();
